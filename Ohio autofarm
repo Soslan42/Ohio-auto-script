@@ -1,0 +1,122 @@
+-- LocalScript to be placed in StarterPlayerScripts
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Ваш никнейм
+local playerName = "nasasal_pisy"
+
+-- Путь к папке с предметами
+local rubbishFolder = game:GetService("Workspace"):WaitForChild("Game"):WaitForChild("Local"):WaitForChild("Rubbish")
+
+-- Список названий предметов для поиска
+local targetItems = {"Napkin", "Soda", "Trash", "Bottle"}
+
+-- Переменные
+local isTeleporting = false
+local teleportConnection = nil
+
+-- Функция для поиска всех предметов в папке Rubbish
+local function findRubbishItems()
+    local items = {}
+    
+    for _, itemName in ipairs(targetItems) do
+        local item = rubbishFolder:FindFirstChild(itemName)
+        if item then
+            table.insert(items, item)
+        end
+    end
+    
+    -- Также ищем любые другие предметы в папке
+    for _, child in ipairs(rubbishFolder:GetChildren()) do
+        if not table.find(targetItems, child.Name) then
+            table.insert(items, child)
+        end
+    end
+    
+    return items
+end
+
+-- Функция для телепортации предметов к игроку
+local function teleportItemsToPlayer()
+    local character = LocalPlayer.Character
+    if not character then return end
+    
+    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+    if not humanoidRootPart then return end
+    
+    local items = findRubbishItems()
+    
+    for _, item in ipairs(items) do
+        if item:IsA("BasePart") then
+            -- Телепортируем предмет к игроку
+            item.CFrame = humanoidRootPart.CFrame * CFrame.new(0, 0, -3)
+        elseif item:IsA("Model") then
+            -- Если это модель, ищем ее основной Part
+            local primaryPart = item.PrimaryPart or item:FindFirstChildWhichIsA("BasePart")
+            if primaryPart then
+                primaryPart.CFrame = humanoidRootPart.CFrame * CFrame.new(0, 0, -3)
+            end
+        end
+    end
+end
+
+-- Функция для запуска непрерывной телепортации
+local function startContinuousTeleport()
+    if isTeleporting then return end
+    
+    isTeleporting = true
+    print("Начата непрерывная телепортация предметов Rubbish")
+    
+    if teleportConnection then
+        teleportConnection:Disconnect()
+    end
+    
+    -- Создаем соединение для непрерывной телепортации
+    teleportConnection = RunService.Heartbeat:Connect(function()
+        teleportItemsToPlayer()
+    end)
+end
+
+-- Функция для остановки непрерывной телепортации
+local function stopContinuousTeleport()
+    if not isTeleporting then return end
+    
+    isTeleporting = false
+    print("Остановлена телепортация предметов Rubbish")
+    
+    if teleportConnection then
+        teleportConnection:Disconnect()
+        teleportConnection = nil
+    end
+end
+
+-- Обработка горячих клавиш
+UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
+    if gameProcessedEvent then return end
+    
+    if input.KeyCode == Enum.KeyCode.T then
+        -- Однократная телепортация по нажатию T
+        teleportItemsToPlayer()
+        print("Предметы Rubbish телепортированы к игроку")
+        
+    elseif input.KeyCode == Enum.KeyCode.Y then
+        -- Включение/выключение непрерывной телепортации по нажатию Y
+        if isTeleporting then
+            stopContinuousTeleport()
+        else
+            startContinuousTeleport()
+        end
+    end
+end)
+
+-- Автоматический запуск при загрузке персонажа
+LocalPlayer.CharacterAdded:Connect(function(character)
+    character:WaitForChild("HumanoidRootPart")
+    print("Персонаж загружен, готов к телепортации предметов Rubbish")
+end)
+
+print("Скрипт телепортации Rubbish активирован")
+print("Нажмите T для однократной телепортации")
+print("Нажмите Y для включения/выключения непрерывной телепортации")
